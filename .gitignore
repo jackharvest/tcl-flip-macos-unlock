@@ -1,0 +1,14 @@
+# Device images. These carry IMEI and per-unit RF calibration and must never be
+# published -- see the warning in README.md. Ignored so an accidental `git add`
+# cannot leak them.
+*.img
+*.bin
+flash.bin
+backups/
+dumps/
+
+# The mtkclient clone is a third-party repo with its own history; reproduce it
+# with tools/setup-mtkclient.sh. The macFUSE fix is carried as a patch instead.
+vendor/mtkclient/
+
+.DS_Store
