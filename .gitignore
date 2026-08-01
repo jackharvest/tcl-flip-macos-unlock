@@ -11,4 +11,15 @@ dumps/
 # with tools/setup-mtkclient.sh. The macFUSE fix is carried as a patch instead.
 vendor/mtkclient/
 
+# The Magisk APK and the armeabi-v7a kit tools/setup-magisk.sh extracts from it.
+# Binary, upstream, and reproducible from a pinned checksum.
+vendor/magisk-armeabi-v7a/
+*.apk
+
+# Working notes from the run this repo was written out of. They name one
+# handset, one dump directory and one set of hashes, so they are the opposite
+# of what the published docs are for -- kept because the narrative order is
+# occasionally worth re-reading, never pushed.
+notes/
+
 .DS_Store
