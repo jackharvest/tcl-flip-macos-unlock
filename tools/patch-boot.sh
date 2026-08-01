@@ -16,7 +16,7 @@
 #    would be full software emulation -- slow, and one more thing to go wrong.
 #
 # The flags are passed explicitly rather than left to get_flags(). They were
-# measured on the live stock device before the unlock (see docs/phase0-unlock.md):
+# measured on the live stock device before the unlock (see docs/device-facts.md):
 # recovery mounts things differently and would not necessarily re-derive them.
 
 set -e

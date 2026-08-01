@@ -50,7 +50,7 @@ magic=$(dd if="$IMG" bs=8 count=1 2>/dev/null)
 [ "$magic" = "ANDROID!" ] || { echo "$IMG is not a boot image" >&2; exit 1; }
 
 OUT="${IMG%.img}-endurance.img"
-RC="$root/vendor/init.flipflex.rc"
+RC="$root/vendor/init.endurance.rc"
 
 cat > "$RC" <<'EOF'
 # Lift TCL's APK install block.
@@ -59,13 +59,13 @@ cat > "$RC" <<'EOF'
 # install while mIsAllowInstall is false, which is derived from
 # ro.vendor.tct.endurance. The refusal surfaces as
 # INSTALL_FAILED_INSUFFICIENT_STORAGE with 11 GB free, so do not go looking at
-# storage. See docs/phase0-unlock.md.
+# storage. See docs/traps.md.
 #
 # Three triggers, because a ro. property can only be set once and we do not know
 # which of them runs before system_server reads it. The later attempts fail
 # harmlessly once one has succeeded.
 #
-# debug.flipflex.* are markers, and they are the whole diagnostic: without root
+# debug.endurance.* are markers, and they are the whole diagnostic: without root
 # there is no way to see init's early log, so the .rc has to report on itself.
 #   both markers set, endurance empty -> the .rc ran, setprop was refused
 #   no markers at all                 -> the .rc was never injected
@@ -103,13 +103,13 @@ cat > "$RC" <<'EOF'
 # was never worth pinning down, because shipping a real script file avoids both.
 #
 # Two paths because it is not certain which one Magisk populates: plain files in
-# overlay.d are copied into the rootfs (-> /flipflex.sh), and overlay.d/sbin is
-# copied into MAGISKTMP (-> /debug_ramdisk/flipflex.sh). Whichever exists runs;
+# overlay.d are copied into the rootfs (-> /endurance.sh), and overlay.d/sbin is
+# copied into MAGISKTMP (-> /debug_ramdisk/endurance.sh). Whichever exists runs;
 # the other fails harmlessly, and the marker files say which.
 # Only direct binary invocations with plain arguments -- the one form proven to
 # work on this device. No sh, no quotes, no redirection, no '$'.
 #
-# The debug.flipflex.rp* lines are the key measurement. They ask resetprop to set
+# The debug.endurance.rp* lines are the key measurement. They ask resetprop to set
 # a harmless debug. property right next to the real one. That separates two very
 # different failures which until now looked identical:
 #   rp marker set, endurance empty -> resetprop runs fine, this property is special
@@ -147,7 +147,7 @@ cat > "$RC" <<'EOF'
 # u:r:init:s0 throughout: it is the only named context confirmed to both exec
 # and write properties on this device (vendor_init cannot even be exec'd into,
 # and bare `exec --` is dropped outright).
-# resetprop CAN create new ro. properties -- ro.flipflex.alpha proved it. What it
+# resetprop CAN create new ro. properties -- ro.endurance.alpha proved it. What it
 # cannot do is create one in the vendor_default_prop context area, which is where
 # every ro.vendor.* name resolves. Renaming is not an option: property lookup
 # maps a name to its context area, so creating it under default_prop would leave
@@ -157,11 +157,11 @@ cat > "$RC" <<'EOF'
 # logged for the failure, but Android's sepolicy is full of dontaudit rules that
 # suppress exactly this, so silence is not evidence of permission.
 #
-# debug.flipflex.quoted is a control: it is the first quoted argument containing
+# debug.endurance.quoted is a control: it is the first quoted argument containing
 # a space we have ever asked this init to parse, and magiskpolicy needs one. If
 # it comes back as "a b" the quoting works and a failure below is really about
 # policy; if it is empty, the rule never reached magiskpolicy at all.
-# Quoted arguments containing spaces DO parse (debug.flipflex.quoted came back
+# Quoted arguments containing spaces DO parse (debug.endurance.quoted came back
 # as "a b"), so sh -c is usable after all -- the earlier sh -c failures were
 # `setprop` being refused from a child process, not the quoting. resetprop -n
 # works fine from a child, so it is what reports results here.
@@ -186,22 +186,22 @@ cat > "$RC" <<'EOF'
 # you cannot install APKs later, just reboot" -- so a single failed boot is not
 # evidence the approach is wrong.
 on post-fs-data
-    setprop debug.flipflex.pfd 1
+    setprop debug.endurance.pfd 1
     exec u:r:magisk:s0 root root -- ${MAGISKTMP}/magisk resetprop -n ro.vendor.tct.endurance true
 EOF
 
 # The payload. Marker files rather than properties: a file created from the
 # magisk context gets a label adb shell cannot stat, but the NAME is still
 # visible in a plain `ls /dev`, which is all we need to know it ran.
-SH="$root/vendor/flipflex.sh"
+SH="$root/vendor/endurance.sh"
 cat > "$SH" <<'EOF'
 #!/system/bin/sh
 # Runs as root from init, via overlay.d. Argument names the call site.
 TAG="$1"
-/system/bin/toybox touch "/dev/ffs-ran-$TAG"
+/system/bin/toybox touch "/dev/endur-ran-$TAG"
 /debug_ramdisk/magisk resetprop -n ro.vendor.tct.endurance true \
-    && /system/bin/toybox touch "/dev/ffs-set-$TAG"
-/system/bin/toybox touch "/dev/ffs-end-$TAG"
+    && /system/bin/toybox touch "/dev/endur-set-$TAG"
+/system/bin/toybox touch "/dev/endur-end-$TAG"
 EOF
 
 echo "==> the .rc to inject"
@@ -218,14 +218,14 @@ adb shell "su -c 'rm -rf $WORK && mkdir -p $WORK && chmod 777 $WORK'" >/dev/null
 echo "==> pushing"
 adb push "$KIT/magiskboot" "$WORK/" >/dev/null
 adb push "$IMG" "$WORK/boot.img" >/dev/null
-adb push "$RC" "$WORK/init.flipflex.rc" >/dev/null
-adb push "$SH" "$WORK/flipflex.sh" >/dev/null
+adb push "$RC" "$WORK/init.endurance.rc" >/dev/null
+adb push "$SH" "$WORK/endurance.sh" >/dev/null
 adb shell "su -c 'chmod 755 $WORK/magiskboot'" >/dev/null
 
 echo "==> unpack, inject, repack"
 # overlay.d and overlay.d/sbin already exist in a Magisk-patched ramdisk, so the
 # mkdirs would fail -- hence `|| true` on those alone, never on the adds.
-adb shell "su -c 'cd $WORK && ./magiskboot unpack boot.img && (./magiskboot cpio ramdisk.cpio \"mkdir 0750 overlay.d\" || true) && (./magiskboot cpio ramdisk.cpio \"mkdir 0750 overlay.d/sbin\" || true) && ./magiskboot cpio ramdisk.cpio \"add 0644 overlay.d/init.flipflex.rc init.flipflex.rc\" \"add 0755 overlay.d/flipflex.sh flipflex.sh\" \"add 0755 overlay.d/sbin/flipflex.sh flipflex.sh\" && ./magiskboot repack boot.img'" 2>&1 | sed 's/^/    /'
+adb shell "su -c 'cd $WORK && ./magiskboot unpack boot.img && (./magiskboot cpio ramdisk.cpio \"mkdir 0750 overlay.d\" || true) && (./magiskboot cpio ramdisk.cpio \"mkdir 0750 overlay.d/sbin\" || true) && ./magiskboot cpio ramdisk.cpio \"add 0644 overlay.d/init.endurance.rc init.endurance.rc\" \"add 0755 overlay.d/endurance.sh endurance.sh\" \"add 0755 overlay.d/sbin/endurance.sh endurance.sh\" && ./magiskboot repack boot.img'" 2>&1 | sed 's/^/    /'
 
 echo "==> confirming the file is really in the new ramdisk"
 adb shell "su -c 'cd $WORK && rm -rf chk && mkdir chk && cd chk && ../magiskboot unpack ../new-boot.img >/dev/null 2>&1 && ../magiskboot cpio ramdisk.cpio \"ls -r\" 2>/dev/null | grep overlay.d'" 2>&1 | tr -d '\r' | sed 's/^/    /'

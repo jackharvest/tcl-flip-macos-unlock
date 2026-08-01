@@ -53,7 +53,7 @@ pm disable-user --user 0 com.tcl.fota.system >/dev/null 2>&1
 # A breadcrumb, so "did the guard actually run" is answerable later without
 # guessing. resetprop rather than setprop: setprop is refused from a child
 # process on this device.
-/debug_ramdisk/magisk resetprop -n flipflex.fotaguard.ran 1 2>/dev/null
+/debug_ramdisk/magisk resetprop -n debug.fotaguard.ran 1 2>/dev/null
 EOF
 
 adb shell "su -c 'chmod 755 $GUARD'"
@@ -65,4 +65,4 @@ adb shell "su -c 'dumpsys package com.tcl.fota.system | grep -m1 enabled='" | tr
 echo "    enabled=3 means disabled-user, which is what we want."
 echo
 echo "Takes effect from the next boot. Verify then with:"
-echo "  adb shell getprop flipflex.fotaguard.ran      # 1 once it has run"
+echo "  adb shell getprop debug.fotaguard.ran      # 1 once it has run"
